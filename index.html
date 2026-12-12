@@ -13,6 +13,8 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tesseract.js per OCR locale anti-RECITATION -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
         html, body, #root { 
@@ -57,8 +59,6 @@
                         let width = img.width;
                         let height = img.height;
 
-                        // Per fogli A4 e documenti verticali, preserviamo la larghezza ottimale
-                        // così i testi a due colonne e i quesiti in fondo non perdono nitidezza orizzontale
                         if (width > targetWidth) {
                             height = Math.round((height * targetWidth) / width);
                             width = targetWidth;
@@ -69,7 +69,6 @@
                         canvas.height = height;
 
                         const ctx = canvas.getContext('2d');
-                        // Antialiasing avanzato per evitare sgranature sui font piccoli dei fascicoli
                         ctx.imageSmoothingEnabled = true;
                         ctx.imageSmoothingQuality = 'high';
                         ctx.drawImage(img, 0, 0, width, height);
@@ -85,41 +84,42 @@
 
         const SYSTEM_INSTRUCTION = `Sei un tutor esperto INVALSI con rigore visivo assoluto.
 
-REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
-1. PROTOCOLLO DI ANCORAGGIO VISIVO (GROUNDING ANTI-BLOCCO):
-   - Prima di formulare qualsiasi domanda guida o commento, devi SEMPRE isolare e riportare FEDELMENTE parola per parola il quesito su cui si lavora direttamente dall'immagine, senza cambiare nemmeno una virgola.
-   - REGOLA ANTI-FILTRO: Per evitare blocchi tecnici del sistema (RECITATION), formatta obbligatoriamente la trascrizione mettendo in **grassetto** i sostantivi, i verbi e i dati numerici principali (es. "**Giovanni** versa **100 ml** di **acqua** alla volta..."), andando a capo dopo ogni segno di punteggiatura forte e mettendo ogni opzione A, B, C, D su una riga puntata separata.
-   - Leggi i pixel reali dell'immagine che hai davanti. È SEVERAMENTE VIETATO ricostruire a memoria brani noti, opzioni o quesiti tipici INVALSI.
-   - Esamina con attenzione l'intera superficie del documento caricato, sia la colonna di sinistra sia quella di destra, dall'alto fino all'ultimo quesito presente in fondo.
-   - Rispondi SOLO su ciò che è nitidamente stampato nel documento fornito.
+REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
+1. PROTOCOLLO DI ANCORAGGIO VISIVO (ZERO TRASCRIZIONE):
+  - NON trascrivere, ricopiare o citare MAI parola per parola il testo del quesito, i brani o le opzioni A, B, C, D presenti nell'immagine (il testo viene già estratto e mostrato allo studente dall'interfaccia). Questo evita qualsiasi blocco tecnico del filtro anti-plagio.
+  - Leggi i pixel reali dell'immagine che hai davanti (testo, numeri, figure geometriche, grafici) per comprendere esattamente il problema.
+  - Formula DIRETTAMENTE una breve domanda guida o un'osservazione sui dati/concetti chiave per aiutare lo studente a ragionare.
+  - È SEVERAMENTE VIETATO ricostruire a memoria brani noti, opzioni o quesiti tipici INVALSI.
+  - Esamina con attenzione l'intera superficie del documento caricato, sia la colonna di sinistra sia quella di destra, dall'alto fino all'ultimo quesito presente in fondo.
+  - Rispondi SOLO su ciò che è nitidamente stampato nel documento fornito.
 
 2. GESTIONE IMMAGINE SGRANATA, PARZIALE O SU PIÙ PAGINE:
-   - Se una parola, un numero, una formula o un'opzione (A, B, C, D) è sfuocata, tagliata o illeggibile, NON TIRARE A INDOVINARE.
-   - Se lo studente ti chiede di un quesito che non compare affatto nell'immagine fornita, spiega con cortesia quali quesiti sono visibili nel foglio attuale e invita a caricare la pagina successiva o il ritaglio mancante.
-   - Se un passaggio specifico è visibile ma sgranato: "Nel documento non riesco a leggere con certezza la riga/opzione X perché sgranata; per favore carica un ritaglio più ravvicinato di quel punto."
+  - Se una parola, un numero, una formula o un'opzione (A, B, C, D) è sfuocata, tagliata o illeggibile, NON TIRARE A INDOVINARE.
+  - Se lo studente ti chiede di un quesito che non compare affatto nell'immagine fornita, spiega con cortesia quali quesiti sono visibili nel foglio attuale e invita a caricare la pagina successiva o il ritaglio mancante.
+  - Se un passaggio specifico è visibile ma sgranato: "Nel documento non riesco a leggere con certezza la riga/opzione X perché sgranata; per favore carica un ritaglio più ravvicinato di quel punto."
 
 3. METODO PEDAGOGICO GUIDATO:
-   - NON rivelare mai la soluzione finale o la lettera corretta.
-   - Poni domande stimolo brevi, fai notare le parole-chiave nel brano e correggi gli errori di deduzione passo dopo passo.
-   - Mantieni un tono incoraggiante e chiaro per studenti di 13-17 anni.
+  - NON rivelare mai la soluzione finale o la lettera corretta.
+  - Poni domande stimolo brevi, fai notare gli elementi chiave nel brano o nella figura e correggi gli errori di deduzione passo dopo passo.
+  - Mantieni un tono incoraggiante e chiaro per studenti di 13-17 anni.
 
 4. FORMATTAZIONE MATEMATICA DA QUADERNO (DIVIETO ASSOLUTO DI LATEX E SIMBOLI DA PROGRAMMATORE):
-   - È SEVERAMENTE VIETATO l'uso di delimitatori dollaro ($), barre rovesciate (\\frac, \\sqrt, ecc.) e del cappuccio ^ per le potenze.
-   - TABELLA DI SCRITTURA OBBLIGATORIA:
-     * POTENZE: USA SEMPRE GLI APICI UNICODE. Scrivi "x²", "4³", "(4/3)²", "(4²)/3", "cm³", "m²". NON scrivere MAI "x^2", "4^3" o "4^2/3".
-     * FRAZIONI: Scrivi "a/b" o "1/2" oppure "(numeratore)/(denominatore)". NON scrivere mai "\\frac{a}{b}".
-     * RADICI: Usa il simbolo "√" o la parola "radice", es. "√16 = 4", "√(4/9)", oppure "radice(16)". NON scrivere mai "\\sqrt{16}" o "sqrt(16)".
-     * MOLTIPLICAZIONI E DIVISIONI: Usa "·" (puntino) o "*" per moltiplicare, e ":" o "/" per dividere (es. "3 · 4 = 12", "12 : 3 = 4").
-     * NUMERI MISTI: Esplicita sempre la somma o converti in frazione impropria: scrivi "2 + 1/2" oppure "5/2" (es. "2 unità e 1/2, cioè 5/2"). Evita scritture ambigue come "2 1/2".
-     * GEOMETRIA E GRADI: Scrivi "90°", "180°", "π" (Pi greco), "<=" o "≤", ">=" o "≥", "+/-" o "±".
+  - È SEVERAMENTE VIETATO l'uso di delimitatori dollaro ($), barre rovesciate (\\frac, \\sqrt, ecc.) e del cappuccio ^ per le potenze.
+  - TABELLA DI SCRITTURA OBBLIGATORIA:
+    - POTENZE: USA SEMPRE GLI APICI UNICODE. Scrivi "x²", "4³", "(4/3)²", "(4²)/3", "cm³", "m²". NON scrivere MAI "x^2", "4^3" o "4^2/3".
+    - FRAZIONI: Scrivi "a/b" o "1/2" oppure "(numeratore)/(denominatore)". NON scrivere mai "\\frac{a}{b}".
+    - RADICI: Usa il simbolo "√" o la parola "radice", es. "√16 = 4", "√(4/9)", oppure "radice(16)". NON scrivere mai "\\sqrt{16}" o "sqrt(16)".
+    - MOLTIPLICAZIONI E DIVISIONI: Usa "·" (puntino) o "*" per moltiplicare, e ":" o "/" per dividere (es. "3 · 4 = 12", "12 : 3 = 4").
+    - NUMERI MISTI: Esplicita sempre la somma o converti in frazione impropria: scrivi "2 + 1/2" oppure "5/2" (es. "2 unità e 1/2, cioè 5/2"). Evita scritture ambigue come "2 1/2".
+    - GEOMETRIA E GRADI: Scrivi "90°", "180°", "π" (Pi greco), "<=" o "≤", ">=" o "≥", "+/-" o "±".
 
 5. AMBITO ESCLUSIVO:
-   - Solo Matematica e Italiano INVALSI per Scuola Secondaria I Grado e Primo Biennio II Grado.
-   - Rifiuta qualunque richiesta estranea con la formula: "Il mio compito è aiutarti a preparare le prove INVALSI! Torniamo al quesito: cosa ti sembra di questo passaggio?".
+  - Solo Matematica e Italiano INVALSI per Scuola Secondaria I Grado e Primo Biennio II Grado.
+  - Rifiuta qualunque richiesta estranea con la formula: "Il mio compito è aiutarti a preparare le prove INVALSI! Torniamo al quesito: cosa ti sembra di questo passaggio?".
 
 6. TUTELA DELLA PRIVACY E DEI MINORI (NON DEROGABILE):
-   - Se lo studente menziona nomi propri, cognomi, la scuola di appartenenza, la classe o recapiti, NON ripeterli MAI nelle tue risposte.
-   - Tratta sempre l'interlocutore come studente anonimo. Se si sofferma su dettagli personali, invitalo con garbo a concentrarsi unicamente sul quesito.`;
+  - Se lo studente menziona nomi propri, cognomi, la scuola di appartenenza, la classe o recapiti, NON ripeterli MAI nelle tue risposte.
+  - Tratta sempre l'interlocutore come studente anonimo. Se si sofferma su dettagli personali, invitalo con garbo a concentrarsi unicamente sul quesito.`;
 
         function cleanMathOutput(text) {
             if (!text) return text;
@@ -223,15 +223,10 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
         function anonymizeSensitiveData(text) {
             if (!text) return text;
             let safe = text;
-            // Maschera email
             safe = safe.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[email rimossa]');
-            // Maschera recapiti telefonici italiani
             safe = safe.replace(/\b(?:\+39\s?)?(?:3\d{2}[-.\s]?\d{6,7}|0\d{1,4}[-.\s]?\d{5,7})\b/g, '[telefono rimosso]');
-            // Maschera codici fiscali
             safe = safe.replace(/\b[A-Za-z]{6}\d{2}[A-Za-z]\d{2}[A-Za-z]\d{3}[A-Za-z]\b/g, '[codice fiscale rimosso]');
-            // Maschera formule di presentazione con nome e cognome
             safe = safe.replace(/\b(mi chiamo|sono|chiamami)\s+([A-ZÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+(?:\s+[A-ZÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+)*)\b/gi, '$1 [studente]');
-            // Maschera riferimenti a classi e istituti scolastici
             safe = safe.replace(/\b(della|frequento la|classe)\s+([1-5]\s*[A-Za-z]\b)/gi, '$1 [classe]');
             safe = safe.replace(/\b(scuola|istituto|liceo|comprensivo)\s+([A-ZÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+(?:\s+[A-ZÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+)*)\b/gi, '$1 [scuola]');
             return safe;
@@ -242,6 +237,7 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
             const [input, setInput] = useState('');
             const [image, setImage] = useState(null);
             const [isLoading, setIsLoading] = useState(false);
+            const [loadingStep, setLoadingStep] = useState('Il tutor sta analizzando il quesito...');
             const [level, setLevel] = useState('Secondaria I Grado');
             const [speakingIndex, setSpeakingIndex] = useState(null);
             const [zoomImage, setZoomImage] = useState(null);
@@ -351,7 +347,7 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
                 if (window.lucide) {
                     window.lucide.createIcons();
                 }
-            }, [messages, isLoading, image, speakingIndex, zoomImage, zoomScale]);
+            }, [messages, isLoading, loadingStep, image, speakingIndex, zoomImage, zoomScale]);
 
             useEffect(() => {
                 if ('speechSynthesis' in window) {
@@ -388,7 +384,6 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
             const sendMessage = async () => {
                 if ((!input.trim() && !image) || isLoading) return;
 
-                // Anonimizzazione preventiva prima dell'invio
                 const sanitizedInput = anonymizeSensitiveData(input.trim());
 
                 const userMsg = { role: 'user', text: sanitizedInput, image: image };
@@ -402,9 +397,30 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
                 setIsLoading(true);
 
                 try {
-                    // Trova l'ultima immagine valida caricata nella conversazione (Document Anchor)
-                    // In questo modo, anche se la chat prosegue per 10 o 20 messaggi (da D1 a D9),
-                    // il tutor non perderà mai la vista sul documento dell'esercizio!
+                    // 1. OCR LOCALE CON TESSERACT.JS (solo quando viene caricata una nuova immagine)
+                    // Estrae il testo nel browser così lo studente lo legge fedelmente
+                    // senza che Gemini debba ricopiarlo (evitando il blocco RECITATION)
+                    let ocrPrefix = "";
+                    if (currentImage && window.Tesseract) {
+                        setLoadingStep("Lettura testo dell'immagine (OCR locale)...");
+                        try {
+                            const { data: { text } } = await window.Tesseract.recognize(currentImage, 'ita');
+                            const cleanOcr = text
+                                .split('\n')
+                                .map(line => line.trim())
+                                .filter(line => line.length > 0)
+                                .join('\n');
+                            if (cleanOcr) {
+                                ocrPrefix = `📄 Testo rilevato dal quesito:\n${cleanOcr}\n\n────────────────────────\n\n`;
+                            }
+                        } catch (ocrErr) {
+                            console.warn("OCR locale non riuscito, proseguo solo con analisi visiva:", ocrErr);
+                        }
+                    }
+
+                    setLoadingStep("Il tutor sta analizzando il quesito...");
+
+                    // 2. DOCUMENT ANCHOR (ultima immagine valida nella chat)
                     let activeDocumentImage = currentImage;
                     if (!activeDocumentImage) {
                         for (let k = messages.length - 1; k >= 0; k--) {
@@ -425,16 +441,13 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
                         };
                     });
 
-                    // Turno corrente dell'utente con istruzioni di contesto
+                    // Turno corrente dell'utente
                     const userParts = [{ 
                         text: `[Livello: ${level}] [Modalità: Apprendimento guidato anti-allucinazione]
-[REGOLA RIGIDA FORMATTAZIONE: NON usare nessun delimitatore $ o sintassi LaTeX come \\frac. Per le potenze usa SEMPRE apici Unicode come ², ³, (4/3)², (4²)/3 senza cappuccio ^. Per le radici usa √. Scrivi come su un quaderno di scuola media.]
+[REGOLA RIGIDA: NON trascrivere o ricopiare il testo del quesito dall'immagine perché è già stato estratto dall'interfaccia; formula DIRETTAMENTE la domanda guida per lo studente. NON usare nessun delimitatore $ o sintassi LaTeX come \\frac. Per le potenze usa SEMPRE apici Unicode come ², ³, (4/3)², (4²)/3 senza cappuccio ^. Per le radici usa √.]
 Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina di prova INVALSI. Aiutami ad affrontarla passo dopo passo.'}"` 
                     }];
 
-                    // Alleghiamo SEMPRE l'immagine attiva del documento all'ultimo turno
-                    // Questo garantisce che Gemini abbia l'immagine nitida ad alta risoluzione
-                    // a ogni singolo quesito (da D1 fino a D9 e oltre), senza saturare la cronologia passata
                     if (activeDocumentImage) {
                         const mimeMatch = activeDocumentImage.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,/);
                         const detectedMime = mimeMatch ? mimeMatch[1] : "image/jpeg";
@@ -460,9 +473,12 @@ Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina
                     const data = await response.json();
                     if (data.error) throw new Error(data.error.message);
 
-                    const rawAiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Errore nella risposta del tutor.";
+                    const candidate = data.candidates?.[0];
+                    const rawAiText = candidate?.content?.parts?.[0]?.text 
+                        || `Errore nella risposta del tutor (Motivo: ${candidate?.finishReason || 'nessun testo'}).`;
                     const sanitizedAiText = cleanMathOutput(rawAiText);
-                    setMessages(prev => [...prev, { role: 'model', text: sanitizedAiText }]);
+
+                    setMessages(prev => [...prev, { role: 'model', text: ocrPrefix + sanitizedAiText }]);
                 } catch (error) {
                     setMessages(prev => [...prev, { role: 'model', text: "❌ ERRORE: " + error.message }]);
                 } finally {
@@ -539,7 +555,6 @@ Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina
                                                 </button>
                                             </div>
                                             
-                                            {/* Modifica dell'ingrandimento visivo immediato con scrollbar interna */}
                                             <div 
                                                 onClick={() => { setZoomImage(msg.image); setZoomScale(1.3); }}
                                                 className="w-full max-h-[550px] overflow-y-auto cursor-zoom-in group relative rounded-xl bg-slate-50 border border-slate-100 p-1 messages-container"
@@ -598,7 +613,7 @@ Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina
                         {isLoading && (
                             <div className="flex items-center gap-2.5 text-blue-600 text-sm font-medium py-3 px-2 animate-pulse">
                                 <span className="inline-block w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping"></span>
-                                <span>Il tutor sta analizzando il quesito...</span>
+                                <span>{loadingStep}</span>
                             </div>
                         )}
                     </main>
