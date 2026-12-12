@@ -13,7 +13,7 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Tesseract.js per OCR locale anti-RECITATION -->
+    <!-- Tesseract.js: caricato in standby, si attiva SOLO in caso di blocco RECITATION -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
@@ -82,25 +82,14 @@
             });
         }
 
-        const SYSTEM_INSTRUCTION = `Sei un tutor esperto INVALSI con rigore visivo assoluto.
-
-REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
-1. PROTOCOLLO DI ANCORAGGIO VISIVO (ZERO TRASCRIZIONE):
-  - NON trascrivere, ricopiare o citare MAI parola per parola il testo del quesito, i brani o le opzioni A, B, C, D presenti nell'immagine (il testo viene già estratto e mostrato allo studente dall'interfaccia). Questo evita qualsiasi blocco tecnico del filtro anti-plagio.
-  - Leggi i pixel reali dell'immagine che hai davanti (testo, numeri, figure geometriche, grafici) per comprendere esattamente il problema.
-  - Formula DIRETTAMENTE una breve domanda guida o un'osservazione sui dati/concetti chiave per aiutare lo studente a ragionare.
-  - È SEVERAMENTE VIETATO ricostruire a memoria brani noti, opzioni o quesiti tipici INVALSI.
-  - Esamina con attenzione l'intera superficie del documento caricato, sia la colonna di sinistra sia quella di destra, dall'alto fino all'ultimo quesito presente in fondo.
-  - Rispondi SOLO su ciò che è nitidamente stampato nel documento fornito.
-
-2. GESTIONE IMMAGINE SGRANATA, PARZIALE O SU PIÙ PAGINE:
+        const SYSTEM_INSTRUCTION_COMMON = `2. GESTIONE IMMAGINE SGRANATA, PARZIALE O SU PIÙ PAGINE:
   - Se una parola, un numero, una formula o un'opzione (A, B, C, D) è sfuocata, tagliata o illeggibile, NON TIRARE A INDOVINARE.
   - Se lo studente ti chiede di un quesito che non compare affatto nell'immagine fornita, spiega con cortesia quali quesiti sono visibili nel foglio attuale e invita a caricare la pagina successiva o il ritaglio mancante.
   - Se un passaggio specifico è visibile ma sgranato: "Nel documento non riesco a leggere con certezza la riga/opzione X perché sgranata; per favore carica un ritaglio più ravvicinato di quel punto."
 
 3. METODO PEDAGOGICO GUIDATO:
   - NON rivelare mai la soluzione finale o la lettera corretta.
-  - Poni domande stimolo brevi, fai notare gli elementi chiave nel brano o nella figura e correggi gli errori di deduzione passo dopo passo.
+  - Poni domande stimolo brevi, fai notare le parole-chiave nel brano o nella figura e correggi gli errori di deduzione passo dopo passo.
   - Mantieni un tono incoraggiante e chiaro per studenti di 13-17 anni.
 
 4. FORMATTAZIONE MATEMATICA DA QUADERNO (DIVIETO ASSOLUTO DI LATEX E SIMBOLI DA PROGRAMMATORE):
@@ -120,6 +109,31 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
 6. TUTELA DELLA PRIVACY E DEI MINORI (NON DEROGABILE):
   - Se lo studente menziona nomi propri, cognomi, la scuola di appartenenza, la classe o recapiti, NON ripeterli MAI nelle tue risposte.
   - Tratta sempre l'interlocutore come studente anonimo. Se si sofferma su dettagli personali, invitalo con garbo a concentrarsi unicamente sul quesito.`;
+
+        // Istruzioni standard: Gemini trascrive fedelmente (ottimo anche per testo scritto a mano)
+        const SYSTEM_INSTRUCTION = `Sei un tutor esperto INVALSI con rigore visivo assoluto.
+
+REGOLE CRITICHE ANTI-ALLUCINAZIONE (NON DEROGABILI):
+1. PROTOCOLLO DI ANCORAGGIO VISIVO (GROUNDING):
+  - Prima di formulare qualsiasi domanda guida o commento, devi SEMPRE isolare e TRASCRIVERE LETTERALMENTE il quesito su cui si lavora direttamente dall'immagine (es. "Quesito A10: [testo esatto]").
+  - Leggi i pixel reali dell'immagine che hai davanti. È SEVERAMENTE VIETATO ricostruire a memoria brani noti, opzioni o quesiti tipici INVALSI.
+  - Esamina con attenzione l'intera superficie del documento caricato, sia la colonna di sinistra sia quella di destra, dall'alto fino all'ultimo quesito presente in fondo.
+  - Rispondi SOLO su ciò che è nitidamente stampato o scritto nel documento fornito.
+
+${SYSTEM_INSTRUCTION_COMMON}`;
+
+        // Istruzioni di emergenza: usate SOLO se scatta il blocco anti-plagio RECITATION
+        const SYSTEM_INSTRUCTION_FALLBACK = `Sei un tutor esperto INVALSI con rigore visivo assoluto.
+
+REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
+1. PROTOCOLLO DI ANCORAGGIO VISIVO (ZERO TRASCRIZIONE):
+  - NON trascrivere, ricopiare o citare MAI parola per parola il testo del quesito, i brani o le opzioni A, B, C, D presenti nell'immagine (il testo viene già estratto e mostrato allo studente dall'interfaccia).
+  - Leggi i pixel reali dell'immagine che hai davanti (testo, numeri, figure geometriche, grafici) per comprendere esattamente il problema.
+  - Formula DIRETTAMENTE una breve domanda guida o un'osservazione sui dati/concetti chiave per aiutare lo studente a ragionare.
+  - È SEVERAMENTE VIETATO ricostruire a memoria brani noti, opzioni o quesiti tipici INVALSI.
+  - Rispondi SOLO su ciò che è nitidamente stampato o scritto nel documento fornito.
+
+${SYSTEM_INSTRUCTION_COMMON}`;
 
         function cleanMathOutput(text) {
             if (!text) return text;
@@ -395,32 +409,10 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
                 setInput('');
                 setImage(null);
                 setIsLoading(true);
+                setLoadingStep("Il tutor sta analizzando il quesito...");
 
                 try {
-                    // 1. OCR LOCALE CON TESSERACT.JS (solo quando viene caricata una nuova immagine)
-                    // Estrae il testo nel browser così lo studente lo legge fedelmente
-                    // senza che Gemini debba ricopiarlo (evitando il blocco RECITATION)
-                    let ocrPrefix = "";
-                    if (currentImage && window.Tesseract) {
-                        setLoadingStep("Lettura testo dell'immagine (OCR locale)...");
-                        try {
-                            const { data: { text } } = await window.Tesseract.recognize(currentImage, 'ita');
-                            const cleanOcr = text
-                                .split('\n')
-                                .map(line => line.trim())
-                                .filter(line => line.length > 0)
-                                .join('\n');
-                            if (cleanOcr) {
-                                ocrPrefix = `📄 Testo rilevato dal quesito:\n${cleanOcr}\n\n────────────────────────\n\n`;
-                            }
-                        } catch (ocrErr) {
-                            console.warn("OCR locale non riuscito, proseguo solo con analisi visiva:", ocrErr);
-                        }
-                    }
-
-                    setLoadingStep("Il tutor sta analizzando il quesito...");
-
-                    // 2. DOCUMENT ANCHOR (ultima immagine valida nella chat)
+                    // Trova l'ultima immagine valida caricata nella conversazione (Document Anchor)
                     let activeDocumentImage = currentImage;
                     if (!activeDocumentImage) {
                         for (let k = messages.length - 1; k >= 0; k--) {
@@ -444,7 +436,7 @@ REGOLE CRITICHE ANTI-ALLUCINAZIONE E ANTI-BLOCCO (NON DEROGABILI):
                     // Turno corrente dell'utente
                     const userParts = [{ 
                         text: `[Livello: ${level}] [Modalità: Apprendimento guidato anti-allucinazione]
-[REGOLA RIGIDA: NON trascrivere o ricopiare il testo del quesito dall'immagine perché è già stato estratto dall'interfaccia; formula DIRETTAMENTE la domanda guida per lo studente. NON usare nessun delimitatore $ o sintassi LaTeX come \\frac. Per le potenze usa SEMPRE apici Unicode come ², ³, (4/3)², (4²)/3 senza cappuccio ^. Per le radici usa √.]
+[REGOLA RIGIDA FORMATTAZIONE: NON usare nessun delimitatore $ o sintassi LaTeX come \\frac. Per le potenze usa SEMPRE apici Unicode come ², ³, (4/3)², (4²)/3 senza cappuccio ^. Per le radici usa √. Scrivi come su un quaderno di scuola media.]
 Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina di prova INVALSI. Aiutami ad affrontarla passo dopo passo.'}"` 
                     }];
 
@@ -461,6 +453,7 @@ Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina
                         });
                     }
 
+                    // 1. TENTATIVO PRINCIPALE VELOCE (solo Gemini: perfetto per stampato e scritto a mano)
                     const response = await fetch(APPS_SCRIPT_URL, {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -470,8 +463,56 @@ Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina
                         }),
                     });
 
-                    const data = await response.json();
+                    let data = await response.json();
                     if (data.error) throw new Error(data.error.message);
+
+                    let ocrPrefix = "";
+
+                    // 2. MODALITÀ IBRIDA DI EMERGENZA: si attiva SOLO se scatta il filtro RECITATION
+                    if (data.candidates?.[0]?.finishReason === 'RECITATION') {
+                        setLoadingStep("Quesito protetto rilevato: attivazione lettura locale e riprova...");
+
+                        // Esegue OCR locale (solo se c'è una nuova immagine) e chiamata di recupero IN PARALLELO
+                        const ocrTask = (async () => {
+                            if (currentImage && window.Tesseract) {
+                                try {
+                                    const { data: { text } } = await window.Tesseract.recognize(currentImage, 'ita');
+                                    const cleanOcr = text
+                                        .split('\n')
+                                        .map(line => line.trim())
+                                        .filter(line => line.length > 0)
+                                        .join('\n');
+                                    if (cleanOcr) {
+                                        return `📄 Testo rilevato dal quesito:\n${cleanOcr}\n\n────────────────────────\n\n`;
+                                    }
+                                } catch (ocrErr) {
+                                    console.warn("OCR locale di riserva saltato:", ocrErr);
+                                }
+                            }
+                            return "";
+                        })();
+
+                        const retryParts = [...userParts];
+                        retryParts[0] = {
+                            text: `[Livello: ${level}] [Modalità: Apprendimento guidato anti-blocco]
+[REGOLA RIGIDA: NON trascrivere o ricopiare il testo del quesito dall'immagine perché è già stato estratto dall'interfaccia; formula DIRETTAMENTE la domanda guida per lo studente. NON usare delimitatori $ o LaTeX. Usa apici Unicode ², ³ e √.]
+Richiesta/Risposta dello studente: "${currentInput || 'Ho caricato questa pagina di prova INVALSI. Aiutami ad affrontarla passo dopo passo.'}"`
+                        };
+
+                        const retryFetchTask = fetch(APPS_SCRIPT_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({
+                                contents: [...contents, { role: 'user', parts: retryParts }],
+                                systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION_FALLBACK }] }
+                            }),
+                        }).then(res => res.json());
+
+                        const [extractedPrefix, retryData] = await Promise.all([ocrTask, retryFetchTask]);
+                        ocrPrefix = extractedPrefix;
+                        data = retryData;
+                        if (data.error) throw new Error(data.error.message);
+                    }
 
                     const candidate = data.candidates?.[0];
                     const rawAiText = candidate?.content?.parts?.[0]?.text 
